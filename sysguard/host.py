@@ -62,6 +62,20 @@ class HostReader:
         self.cgroup_v2_path = Path(cgroup_v2_path)
         self.cgroup_v1_dir = Path(cgroup_v1_dir)
 
+    @staticmethod
+    def _symlinked_components(path: Path, stop: Path) -> bool:
+        """True if `path` or any parent up to (excluding) `stop` is a symlink.
+
+        ``O_NOFOLLOW`` only protects the final component, so globs must reject
+        symlinked intermediate directories explicitly.
+        """
+        current = path
+        while current != stop and current != current.parent:
+            if current.is_symlink():
+                return True
+            current = current.parent
+        return False
+
     def _read_detail(self, path: Path) -> tuple[str, str | None]:
         """Read a bounded regular file without following symlinks.
 
@@ -117,6 +131,9 @@ class HostReader:
 
     def ssh_config_read(self) -> tuple[str, bool]:
         """Return source-tagged config text and whether the main file was readable."""
+        if self._symlinked_components(self.ssh_path, self.ssh_path.parent.parent):
+            # O_NOFOLLOW would not protect a symlinked parent directory.
+            return "", False
         main, readable = self._read_status(self.ssh_path)
         if not readable:
             return "", False
@@ -149,6 +166,11 @@ class HostReader:
                         candidate_pattern = path.parent / candidate_pattern
                     for candidate in sorted(glob.glob(str(candidate_pattern))):
                         candidate_path = Path(candidate)
+                        if self._symlinked_components(candidate_path, path.parent.parent):
+                            # A symlinked directory in the Include path hides
+                            # which files sshd would really read.
+                            pieces.append(include_error_marker("symlink", candidate))
+                            continue
                         if candidate_path.resolve() in stack:
                             pieces.append(include_error_marker("cycle", candidate))
                             continue
