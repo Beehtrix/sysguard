@@ -112,6 +112,11 @@ def run(argv=None, reader=None) -> int:
             path = getattr(reader, "ssh_path", None)
             if path is not None:
                 detail["path"] = str(path)
+            failure = getattr(reader, "ssh_config_failure", None)
+            if callable(failure):
+                reason = failure()
+                if reason:
+                    detail["reason"] = reason
             findings.append(Finding(
                 "ssh", "unknown", "sshd_config could not be read", detail,
             ))

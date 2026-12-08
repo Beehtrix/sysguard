@@ -129,13 +129,24 @@ class HostReader:
     def loadavg(self) -> str:
         return self._read(self.loadavg_path)
 
+    def ssh_config_failure(self) -> str | None:
+        """Why the main config cannot be audited, or None when it is readable.
+
+        Uses the same vocabulary as Include findings: `symlink`, `missing`,
+        `directory`, `oversized`, `unreadable`.
+        """
+        if self._symlinked_components(self.ssh_path, self.ssh_path.parent.parent):
+            # O_NOFOLLOW would not protect a symlinked parent directory.
+            return "symlink"
+        return self._read_detail(self.ssh_path)[1]
+
     def ssh_config_read(self) -> tuple[str, bool]:
         """Return source-tagged config text and whether the main file was readable."""
         if self._symlinked_components(self.ssh_path, self.ssh_path.parent.parent):
             # O_NOFOLLOW would not protect a symlinked parent directory.
             return "", False
-        main, readable = self._read_status(self.ssh_path)
-        if not readable:
+        main, reason = self._read_detail(self.ssh_path)
+        if reason:
             return "", False
         if not main:
             return "", True
