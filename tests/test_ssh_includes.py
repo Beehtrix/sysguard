@@ -29,15 +29,22 @@ def test_relative_include_resolves_next_to_main_config(tmp_path):
     ]
 
 
-def test_symlinked_dropin_is_ignored(tmp_path):
+def test_symlink_failure_does_not_hide_readable_dropins(tmp_path):
     dropins = tmp_path / "sshd_config.d"
     dropins.mkdir()
     target = tmp_path / "outside.conf"
     target.write_text("PermitRootLogin yes\n")
     (dropins / "a.conf").symlink_to(target)
+    (dropins / "z-good.conf").write_text("PasswordAuthentication yes\n")
     main = tmp_path / "sshd_config"
     main.write_text(f"Include {dropins}/*.conf\n", encoding="utf-8")
-    assert check_ssh_config(HostReader(ssh_path=main).ssh_config()) == []
+
+    findings = check_ssh_config(HostReader(ssh_path=main).ssh_config())
+
+    assert [(f.check, f.severity) for f in findings] == [
+        ("ssh.password_auth", "warning"), ("ssh", "unknown")
+    ]
+    assert findings[-1].detail["reason"] == "symlink"
 
 
 def test_missing_include_glob_is_not_fatal(tmp_path):

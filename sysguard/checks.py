@@ -144,7 +144,8 @@ def _include_error(body: str, source: str | None) -> Finding:
     if source:
         detail["source"] = source
     return Finding("ssh", "unknown",
-                   f"sshd Include could not be fully expanded ({reason})", detail)
+                   f"sshd Include {detail['path']} could not be fully expanded ({reason})",
+                   detail)
 
 
 def evaluate_disk(used_percent: float, warn_at: float = 85.0, critical_at: float = 95.0,

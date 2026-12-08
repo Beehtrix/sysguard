@@ -1,5 +1,6 @@
 """Read-only access to the host. No writes, no shell execution."""
 
+import errno
 import glob
 import math
 import os
@@ -61,21 +62,28 @@ class HostReader:
         self.cgroup_v2_path = Path(cgroup_v2_path)
         self.cgroup_v1_dir = Path(cgroup_v1_dir)
 
-    def _read_status(self, path: Path) -> tuple[str, bool]:
+    def _read_detail(self, path: Path) -> tuple[str, str | None]:
         """Read a bounded regular file without following symlinks.
 
-        Returns (text, readable). An empty but readable file is ("", True);
-        every failure is ("", False) so callers can fail closed.
+        Returns (text, reason). `reason` is None on success (including an empty
+        but readable file); otherwise it says why the file could not be audited:
+        `symlink`, `missing`, `directory`, `oversized` or `unreadable`.
         """
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
         try:
             fd = os.open(path, flags)
-        except OSError:
-            return "", False
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                return "", "symlink"
+            if exc.errno == errno.ENOENT:
+                return "", "missing"
+            return "", "unreadable"
         try:
             info = os.fstat(fd)
+            if stat.S_ISDIR(info.st_mode):
+                return "", "directory"
             if not stat.S_ISREG(info.st_mode):
-                return "", False
+                return "", "unreadable"
             chunks: list[bytes] = []
             remaining = MAX_FILE_BYTES
             while remaining > 0:
@@ -86,12 +94,17 @@ class HostReader:
                 remaining -= len(chunk)
             if os.read(fd, 1):
                 # File exceeds the cap: fail closed rather than lint a truncated copy.
-                return "", False
-            return b"".join(chunks).decode("utf-8", errors="replace"), True
+                return "", "oversized"
+            return b"".join(chunks).decode("utf-8", errors="replace"), None
         except OSError:
-            return "", False
+            return "", "unreadable"
         finally:
             os.close(fd)
+
+    def _read_status(self, path: Path) -> tuple[str, bool]:
+        """Backward-compatible (text, readable) view of :meth:`_read_detail`."""
+        text, reason = self._read_detail(path)
+        return text, reason is None
 
     def _read(self, path: Path) -> str:
         return self._read_status(path)[0]
@@ -142,8 +155,11 @@ class HostReader:
                         if depth + 1 > self._MAX_INCLUDE_DEPTH:
                             pieces.append(include_error_marker("depth", candidate))
                             continue
-                        included = self._read(candidate_path)
-                        if included:
+                        included, reason = self._read_detail(candidate_path)
+                        if reason:
+                            # An unreadable drop-in hides directives: fail closed.
+                            pieces.append(include_error_marker(reason, candidate))
+                        elif included:
                             pieces.extend(self._expand_ssh(
                                 candidate_path, included, depth + 1, stack))
                 # Lines after the Include belong to this file again.
