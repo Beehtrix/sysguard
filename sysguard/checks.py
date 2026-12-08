@@ -57,6 +57,8 @@ _INSECURE_SSH = {
     "x11forwarding": ("ssh.x11_forwarding", "yes", "X11Forwarding is enabled"),
     _KBD_KEY: ("ssh.kbd_interactive_auth", "yes",
                "KbdInteractiveAuthentication can allow PAM/password logins"),
+    "permitemptypasswords": ("ssh.empty_passwords", "yes",
+                             "PermitEmptyPasswords allows empty-password logins"),
 }
 
 

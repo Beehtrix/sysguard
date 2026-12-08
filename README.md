@@ -9,7 +9,7 @@ Read-only Linux health and security checks. No writes, no shell calls, no third-
 | `memory` | `/proc/meminfo` | available memory below 20% (critical below 10%) |
 | `load` | `/proc/loadavg` + effective CPU count (cgroup v2/v1 quota aware) | 1m load per CPU at/above 2 (critical at 4). Details include 5m and 15m load per CPU when available. |
 | `disk` | `shutil.disk_usage` | filesystem at/above 85% (critical at 95%); detail includes the checked path and byte totals |
-| `ssh.*` | `/etc/ssh/sshd_config` + `Include` drop-ins | `PermitRootLogin yes`, `PasswordAuthentication yes`, `X11Forwarding yes`, `KbdInteractiveAuthentication yes` (and its deprecated alias) |
+| `ssh.*` | `/etc/ssh/sshd_config` + `Include` drop-ins | `PermitRootLogin yes`, `PasswordAuthentication yes`, `X11Forwarding yes`, `KbdInteractiveAuthentication yes` (and its deprecated alias), `PermitEmptyPasswords yes` |
 | `systemd.failed` | `systemctl --failed --no-legend --plain` (opt-in) | one warning per failed unit; `detail` includes `load`, `active` and `sub` when available |
 
 ## Usage
@@ -35,7 +35,7 @@ python3 -m sysguard --format json --fail-on none
 | `--with-systemd` | Include failed-systemd-unit checks (read-only, 5s timeout). |
 | `--quiet` | Suppress stdout, preserve the exit code. |
 
-Invalid check names and inverted thresholds exit with code `2` before any check runs. For memory, a *lower* percentage is worse, so `--critical-memory` must be lower than `--warn-memory`; for disk and load it must be higher.
+Invalid check names and inverted thresholds exit with code 2 before any check runs. For memory, a *lower* percentage is worse, so `--critical-memory` must be lower than `--warn-memory`; for disk and load it must be higher.
 
 ## Development
 
