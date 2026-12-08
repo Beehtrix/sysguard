@@ -1,5 +1,7 @@
 """Parsers for read-only Linux proc files."""
 
+import math
+
 
 def parse_meminfo(text: str) -> dict[str, int]:
     """Return integer-valued /proc/meminfo fields, skipping malformed lines."""
@@ -28,8 +30,11 @@ def parse_loadavg(text: str) -> dict[str, float | int]:
         return {}
     try:
         runnable, total = (int(p) for p in parts[3].split("/"))
+        windows = [float(p) for p in parts[:3]]
+        if any(not math.isfinite(w) or w < 0 for w in windows):
+            return {}
         return {
-            "one": float(parts[0]), "five": float(parts[1]), "fifteen": float(parts[2]),
+            "one": windows[0], "five": windows[1], "fifteen": windows[2],
             "runnable": runnable, "total": total, "last_pid": int(parts[4]),
         }
     except (ValueError, TypeError):

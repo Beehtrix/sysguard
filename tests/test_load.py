@@ -9,6 +9,21 @@ def test_parse_loadavg_reads_averages_and_process_counts():
     }
 
 
+def test_parse_loadavg_rejects_non_finite_and_negative_windows():
+    for text in ("nan 1.00 1.00 1/10 1\n", "0.10 inf 1.00 1/10 1\n",
+                 "0.10 1.00 -4.00 1/10 1\n"):
+        assert parse_loadavg(text) == {}, text
+
+
+def test_evaluate_load_rejects_non_finite_and_negative_trends():
+    for key, value in (("five", float("nan")), ("fifteen", -1.0),
+                       ("five", float("inf"))):
+        finding = evaluate_load({"one": 1.0, key: value}, cpu_count=4)
+        assert finding.severity == "unknown"
+        assert key in finding.message
+        assert finding.detail == {}
+
+
 def test_evaluate_load_flags_critical_above_four_times_cpu_count():
     finding = evaluate_load({"one": 9.0}, cpu_count=2)
     assert finding.check == "load"

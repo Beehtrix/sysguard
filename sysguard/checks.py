@@ -1,5 +1,6 @@
 """Pure, side-effect-free health and security checks."""
 
+import math
 from dataclasses import dataclass, field
 
 
@@ -33,6 +34,11 @@ def evaluate_load(loadavg: dict, cpu_count: int, warn_factor: float = 2.0,
     one = loadavg.get("one")
     if one is None or not cpu_count or cpu_count <= 0:
         return Finding("load", "unknown", "load average or CPU count unavailable")
+    for key in ("one", "five", "fifteen"):
+        value = loadavg.get(key)
+        if value is not None and (not isinstance(value, (int, float))
+                                  or not math.isfinite(value) or value < 0):
+            return Finding("load", "unknown", f"invalid load average: {key}={value}")
     ratio = one / cpu_count
     if ratio >= critical_factor:
         severity = "critical"
