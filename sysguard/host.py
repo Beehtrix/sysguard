@@ -247,10 +247,11 @@ class HostReader:
             return None
         return math.ceil(quota / period)
 
-    def disk_usage(self, path: str) -> float:
+    def disk_usage(self, path: str) -> float | None:
         usage = shutil.disk_usage(path)
-        if not usage.total:
-            return 0.0
+        if usage.total <= 0:
+            # No usable size means no percentage; None keeps the check unknown.
+            return None
         return 100.0 * usage.used / usage.total
 
     def disk_usage_bytes(self, path: str) -> tuple[int, int, int]:
