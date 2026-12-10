@@ -148,9 +148,26 @@ def _include_error(body: str, source: str | None) -> Finding:
                    detail)
 
 
-def evaluate_disk(used_percent: float, warn_at: float = 85.0, critical_at: float = 95.0,
+def evaluate_disk(used_percent: float | None, warn_at: float = 85.0, critical_at: float = 95.0,
                   *, path: str | None = None, total_bytes: int | None = None,
                   used_bytes: int | None = None, available_bytes: int | None = None) -> Finding:
+    if total_bytes is not None and total_bytes <= 0:
+        # A filesystem that reports no usable size cannot have a percentage. Reporting
+        # 0.0 would publish an unusable mount as healthy (issue #39).
+        detail: dict = {}
+        if path is not None:
+            detail["path"] = path
+        detail["total_bytes"] = total_bytes
+        if used_bytes is not None:
+            detail["used_bytes"] = used_bytes
+        if available_bytes is not None:
+            detail["available_bytes"] = available_bytes
+        return Finding("disk", "unknown", f"disk total is unusable: {total_bytes} bytes", detail)
+    if used_percent is None:
+        detail = {}
+        if path is not None:
+            detail["path"] = path
+        return Finding("disk", "unknown", "disk usage could not be computed", detail)
     if (not isinstance(used_percent, (int, float)) or not math.isfinite(used_percent)
             or used_percent < 0):
         return Finding("disk", "unknown",
@@ -161,7 +178,7 @@ def evaluate_disk(used_percent: float, warn_at: float = 85.0, critical_at: float
         severity = "warning"
     else:
         severity = "ok"
-    detail: dict = {"used_percent": round(used_percent, 2)}
+    detail = {"used_percent": round(used_percent, 2)}
     if path is not None:
         detail["path"] = path
     if total_bytes is not None:

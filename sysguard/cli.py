@@ -82,7 +82,7 @@ def run(argv=None, reader=None) -> int:
         try:
             if hasattr(reader, "disk_usage_bytes"):
                 total, used, free = reader.disk_usage_bytes(args.disk_path)
-                percent = 100.0 * used / total if total else 0.0
+                percent = 100.0 * used / total if total > 0 else None
                 disk_finding = evaluate_disk(
                     percent, path=args.disk_path, total_bytes=total,
                     used_bytes=used, available_bytes=free,
