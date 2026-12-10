@@ -21,12 +21,12 @@ python3 -m pytest -q
 python3 -m sysguard --format json --fail-on none
 ```
 
-`--fail-on` accepts `none`, `warning`, or `critical`. Exit code is `1` only when a finding meets the chosen threshold, so sysguard is safe to use in CI. `--quiet` suppresses output while keeping the exit code. The [JSON contract](docs/json-schema.md) documents `schema_version`, fields, severities, and exit codes.
+`--fail-on` accepts `none`, `unknown`, `warning`, or `critical`. Exit code is `1` only when a finding meets the chosen threshold, so sysguard is safe to use in CI. `unknown` is the strict mode for CI: a check that could not be audited (an unreadable `sshd_config`, an unusable disk total) also exits `1`, so a host cannot pass with a green job when nothing was measured. Use `--quiet --fail-on unknown --format json` to keep the JSON report and the exit code without the text output. `--quiet` suppresses output while keeping the exit code. The [JSON contract](docs/json-schema.md) documents `schema_version`, fields, severities, and exit codes.
 
 | Flag | Meaning |
 |---|---|
 | `--format text` / `--format json` | Human-readable output or a machine-readable report. |
-| `--fail-on none` / `warning` / `critical` | Minimum severity that produces exit code `1`. |
+| `--fail-on none` / `unknown` / `warning` / `critical` | Minimum severity that produces exit code `1`. `unknown` also fails on a finding that could not be audited. |
 | `--disk-path PATH` | Filesystem to measure (default `/`). |
 | `--only CHECKS` | Comma-separated subset of `memory,load,disk,ssh,systemd`. |
 | `--warn-memory N` / `--critical-memory N` | Available-memory percentages (defaults 20 / 10). |
