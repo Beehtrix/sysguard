@@ -17,6 +17,7 @@ _THRESHOLD_PAIRS = (
 )
 _FAIL_SEVERITIES = {
     "none": set(),
+    "unknown": {"unknown", "warning", "critical"},
     "warning": {"warning", "critical"},
     "critical": {"critical"},
 }
@@ -25,7 +26,9 @@ _FAIL_SEVERITIES = {
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="sysguard", description="Read-only Linux health and security checks")
     parser.add_argument("--format", choices=("text", "json"), default="text")
-    parser.add_argument("--fail-on", choices=tuple(_FAIL_SEVERITIES), default="warning")
+    parser.add_argument("--fail-on", choices=tuple(_FAIL_SEVERITIES), default="warning",
+                        help="minimum severity that exits 1; unknown also fails on a finding "
+                             "that could not be audited")
     parser.add_argument("--disk-path", default="/")
     parser.add_argument("--quiet", action="store_true", help="suppress stdout, keep the exit code")
     parser.add_argument("--only", help="comma-separated checks to run: memory,load,disk,ssh")
