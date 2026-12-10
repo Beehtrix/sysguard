@@ -67,6 +67,10 @@ _INSECURE_SSH = {
                              "PermitEmptyPasswords allows empty-password logins"),
 }
 
+# Keywords this tool models. A line that names one of them and gives no
+# argument is a config sshd refuses, so it is reported instead of skipped.
+_KNOWN_SSH_KEYWORDS = set(_INSECURE_SSH) | _KBD_ALIASES | {"include", "match"}
+
 
 # Reader markers start with NUL, which config text cannot carry: HostReader
 # cuts every config line at its first NUL, exactly as sshd does.
@@ -96,6 +100,7 @@ def check_ssh_config(text: str) -> list[Finding]:
     source: str | None = None
     effective: dict[tuple[str, str], tuple[str, tuple[str, str, str], str | None]] = {}
     include_errors: list[Finding] = []
+    no_argument: list[Finding] = []
     for line in text.splitlines():
         if line.startswith(_SOURCE_MARKER):
             source = line[len(_SOURCE_MARKER):]
@@ -108,6 +113,13 @@ def check_ssh_config(text: str) -> list[Finding]:
             continue
         parts = stripped.split(None, 1)
         if len(parts) != 2:
+            # sshd refuses a keyword with no argument ("no argument after
+            # keyword"), so skipping the line would report a broken config as
+            # clean. Fail closed and keep linting the rest of the file (#37).
+            token = parts[0]
+            keyword = token.split("#", 1)[0].partition("=")[0].lower()
+            if keyword in _KNOWN_SSH_KEYWORDS:
+                no_argument.append(_no_argument(token, scope, source))
             continue
         key, value = parts[0], parts[1].split("#", 1)[0].strip()
         if "=" in key:
@@ -133,7 +145,18 @@ def check_ssh_config(text: str) -> list[Finding]:
         if finding_source:
             detail["source"] = finding_source
         findings.append(Finding(rule[0], "warning", rule[2], detail))
-    return findings + include_errors
+    return findings + include_errors + no_argument
+
+
+def _no_argument(keyword: str, scope: str, source: str | None) -> Finding:
+    # A line sshd rejects was never audited, so it is unknown, not a pass.
+    detail = {"scope": scope, "reason": "no-argument"}
+    message = f'sshd directive "{keyword}" has no argument'
+    if source:
+        detail["path"] = source
+        detail["source"] = source
+        message += f" in {source}"
+    return Finding("ssh", "unknown", message, detail)
 
 
 def _include_error(body: str, source: str | None) -> Finding:
