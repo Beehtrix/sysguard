@@ -151,6 +151,10 @@ def _include_error(body: str, source: str | None) -> Finding:
 def evaluate_disk(used_percent: float, warn_at: float = 85.0, critical_at: float = 95.0,
                   *, path: str | None = None, total_bytes: int | None = None,
                   used_bytes: int | None = None, available_bytes: int | None = None) -> Finding:
+    if (not isinstance(used_percent, (int, float)) or not math.isfinite(used_percent)
+            or used_percent < 0):
+        return Finding("disk", "unknown",
+                       f"invalid disk usage percentage: {used_percent}")
     if used_percent >= critical_at:
         severity = "critical"
     elif used_percent >= warn_at:
