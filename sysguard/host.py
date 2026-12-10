@@ -168,8 +168,13 @@ class HostReader:
             line = line.split("\x00", 1)[0]
             stripped = line.strip()
             parts = stripped.split(None, 1)
-            if not stripped.startswith("#") and len(parts) == 2 and parts[0].lower() == "include":
-                for pattern in parts[1].split("#", 1)[0].split():
+            if not stripped.startswith("#") and parts and parts[0].lower() == "include":
+                patterns = parts[1].split("#", 1)[0].split() if len(parts) == 2 else []
+                if not patterns:
+                    # A bare or comment-only Include names nothing to read, so
+                    # sshd rejects the file; report it instead of an all-clear.
+                    pieces.append(include_error_marker("no-pattern", path))
+                for pattern in patterns:
                     candidate_pattern = Path(pattern)
                     if not candidate_pattern.is_absolute():
                         # Relative patterns resolve against the directory of
